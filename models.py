@@ -81,6 +81,23 @@ MODELS = {m.id: m for m in [
             "description": "Safe start, the crash screen, and what every feature below needs.",
         },
     ),
+    # The iPod 3G on RetailOS 2.3, from iPod_2.2.3.ipsw. Its firmware is format version 2, so the code image starts
+    # at its directory offset, 0x4400, with no leading block. The installer has no 3G entry yet (ticket 0187), so
+    # the id is the one ticket 0247 chose. Measured in rainbos-3g's docs/research/3g-firmware-layout.md.
+    Model(
+        id="ipod-3g",
+        firmware="rainbos-3g",
+        variable="RAINBOS_3G_FIRMWARE",
+        retailos="2.3",
+        stock="Firmware-2.2.3",
+        stock_sha256="73817276159e53cbe3d988a76843c663706a621a19cccc6af4eb957d735f63c3",
+        image_at=0x4400,
+        image_len=0x346368,
+        core_card={
+            "name": "RainbOS 3G",
+            "description": "Safe start, the extension loader, a crash screen, and what every feature below needs.",
+        },
+    ),
 ]}
 DEFAULT = "ipod-4g-mono"
 
