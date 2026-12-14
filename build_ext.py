@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Builds a RainbOS 4G extension into the container the core's loader reads.
+"""Builds a RainbOS extension into the container the core's loader reads.
 
-    python3 core/build_ext.py --stock Firmware-4.3.1.1 [--out build/ext] extensions/hello
+    python3 build_ext.py --stock Firmware-4.3.1.1 [--model ipod-4g-mono] [--firmware DIR] [--out DIR] FOLDER
+
+--model picks the model the container is for, by its id in models.py; the default is ipod-4g-mono. The model names
+Apple's firmware file --stock must be, and its firmware repository, whose sdk/ the extension builds against:
+--firmware, or else the model's variable (RAINBOS_FIRMWARE for ipod-4g-mono), or else the repository beside this one
+(rainbos-4g). The container goes in --out, by default build/ext in the firmware repository.
 
 An extension is a folder holding `extension.json`, which names the extension, its C sources and its hooks, and
-the sources. The builder compiles them for the ARM7TDMI in ARM state as build.py compiles the core, with long
+the sources. The builder compiles them for the ARM7TDMI in ARM state as core/build.py compiles the core, with long
 calls, so that calls to Apple's functions load their absolute addresses rather than branch relative to where the
 extension lands. It links the extension twice, at two bases, and every word that differs by the distance between
 them is a relocation; any other difference is refused. Each hook names a site in the symbol file, sdk/apple.ld,
@@ -41,7 +46,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from build import CFLAGS, REPO, SDK, STOCK_IMAGE_AT, STOCK_IMAGE_LEN, STOCK_SHA256, check_instructions, run, symbols  # noqa: E402
+from models import DEFAULT, MODELS, firmware, model  # noqa: E402
+from toolchain import CFLAGS, check_instructions, run, symbols  # noqa: E402
 
 MAGIC = b"RBX1"
 VERSION_MAGIC = b"RBXV"
@@ -68,8 +74,9 @@ SECTIONS
 """
 
 
-def api_version():
-    text = (SDK / "rainbos.h").read_text()
+def api_version(sdk):
+    """The extension API a firmware's sdk/ provides, from its rainbos.h, as (major, minor)."""
+    text = (Path(sdk) / "rainbos.h").read_text()
     major = int(re.search(r"#define RAINBOS_API_MAJOR (\d+)", text).group(1))
     minor = int(re.search(r"#define RAINBOS_API_MINOR (\d+)", text).group(1))
     return major, minor
@@ -93,16 +100,16 @@ def version_trailer(manifest):
     return VERSION_MAGIC + struct.pack("<HH", *version)
 
 
-def apple_constants(path):
+def apple_constants(path, sdk):
     """Writes a header that gives every symbol in sdk/apple.ld as a constant, APPLE_LD(name)."""
-    names = re.findall(r"^(\w+)\s*=\s*(0x[0-9a-fA-F]+);", (SDK / "apple.ld").read_text(), re.M)
-    path.write_text("/* Made by core/build_ext.py from sdk/apple.ld. */\n#define APPLE_LD(name) APPLE_LD_##name\n"
+    names = re.findall(r"^(\w+)\s*=\s*(0x[0-9a-fA-F]+);", (sdk / "apple.ld").read_text(), re.M)
+    path.write_text("/* Made by rainbos-tools build_ext.py from sdk/apple.ld. */\n#define APPLE_LD(name) APPLE_LD_##name\n"
                     + "".join(f"#define APPLE_LD_{name} {value}u\n" for name, value in names))
 
 
-def sites():
+def sites(sdk):
     return {m.group(1): int(m.group(2), 16)
-            for m in re.finditer(r"^site_(\w+)\s*=\s*(0x[0-9a-fA-F]+);", (SDK / "apple.ld").read_text(), re.M)}
+            for m in re.finditer(r"^site_(\w+)\s*=\s*(0x[0-9a-fA-F]+);", (sdk / "apple.ld").read_text(), re.M)}
 
 
 def reads_pc(word):
@@ -128,11 +135,11 @@ def reads_pc(word):
     return False
 
 
-def link(objs, out, base, name, handlers):
+def link(objs, out, base, name, handlers, sdk):
     script = out / f"{name}-{base:#x}.ld"
     script.write_text(LINKER_SCRIPT.format(base=base))
     elf = out / f"{name}-{base:#x}.elf"
-    run(["ld.lld", "-T", script, "-L", SDK, "--gc-sections", *(f"--undefined={h}" for h in handlers),
+    run(["ld.lld", "-T", script, "-L", sdk, "--gc-sections", *(f"--undefined={h}" for h in handlers),
          "-o", elf, *objs])
     syms = symbols(elf)
     check_instructions(elf, syms)
@@ -145,11 +152,16 @@ def link(objs, out, base, name, handlers):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--stock", type=Path, required=True, help="Apple's Firmware-4.3.1.1, for the hook sites")
-    ap.add_argument("--out", type=Path, default=REPO / "build" / "ext")
+    ap.add_argument("--stock", type=Path, required=True, help="Apple's firmware for the model, for the hook sites")
+    ap.add_argument("--model", default=DEFAULT, choices=MODELS, help=f"the model to build for (default {DEFAULT})")
+    ap.add_argument("--firmware", type=Path, help="the model's firmware repository, whose sdk/ to build against")
+    ap.add_argument("--out", type=Path, help="where to write the container (default build/ext in the firmware)")
     ap.add_argument("extension", type=Path, help="the extension's folder")
     a = ap.parse_args()
-    out = a.out
+    m = model(a.model)
+    repo = firmware(m, a.firmware)
+    sdk = repo / "sdk"
+    out = a.out or repo / "build" / "ext"
     out.mkdir(parents=True, exist_ok=True)
     manifest = json.loads((a.extension / "extension.json").read_text())
     name = manifest["name"]
@@ -158,19 +170,19 @@ def main():
     trailer = version_trailer(manifest)
 
     raw = a.stock.read_bytes()
-    if hashlib.sha256(raw).hexdigest() != STOCK_SHA256:
-        sys.exit(f"{a.stock} is not Apple's Firmware-4.3.1.1")
-    stock = raw[STOCK_IMAGE_AT:STOCK_IMAGE_AT + STOCK_IMAGE_LEN]
+    if hashlib.sha256(raw).hexdigest() != m.stock_sha256:
+        sys.exit(f"{a.stock} is not Apple's {m.stock}")
+    stock = raw[m.image_at:m.image_at + m.image_len]
 
     constants = out / f"{name}-apple-ld.h"
-    apple_constants(constants)
+    apple_constants(constants, sdk)
     objs = []
     for src in manifest["sources"]:
         obj = out / f"{name}-{Path(src).stem}.o"
-        run(["clang", *CFLAGS, "-mlong-calls", "-I", SDK, "-include", constants, "-c", a.extension / src, "-o", obj])
+        run(["clang", *CFLAGS, "-mlong-calls", "-I", sdk, "-include", constants, "-c", a.extension / src, "-o", obj])
         objs.append(obj)
     handlers = [h["handler"] for h in manifest.get("hooks", [])]
-    (blob_a, syms), (blob_b, _) = (link(objs, out, base, name, handlers) for base in BASES)
+    (blob_a, syms), (blob_b, _) = (link(objs, out, base, name, handlers, sdk) for base in BASES)
     if len(blob_a) != len(blob_b):
         sys.exit("the two links differ in size")
     delta = BASES[1] - BASES[0]
@@ -187,7 +199,7 @@ def main():
     for off in relocs:
         struct.pack_into("<I", image, off, struct.unpack_from("<I", image, off)[0] - BASES[0])
 
-    known = sites()
+    known = sites(sdk)
     hooks = b""
     for h in manifest.get("hooks", []):
         site = h["site"]
@@ -199,7 +211,7 @@ def main():
             sys.exit(f"site {site} at {address:#x} holds {expect:#010x}, which depends on where it runs")
         hooks += struct.pack("<24sIII", site.encode(), address, expect, syms[h["handler"]] - BASES[0])
 
-    major, minor = api_version()
+    major, minor = api_version(sdk)
     bss = syms["__bss_end"] - syms["__image_end"]
     header = MAGIC + struct.pack("<HHIIIII20s", major, minor, len(image), bss, syms["rainbos_init"] - BASES[0],
                                  len(hooks) // HOOK_BYTES, len(relocs), name.encode())

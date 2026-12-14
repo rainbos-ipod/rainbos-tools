@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Run every test suite in core/, extensions/ and tools/ several at a time.
+"""Run every test suite of a repository several at a time.
 
-The extensions repository's regress.py runs its own suites through this one, with its own root and logs.
+Each repository's own regress.py runs its suites through this one's main(), with its root and the patterns of its
+suites: rainbos-4g's tools/regress.py and rainbos-extensions' regress.py. Run directly, it runs this repository's.
 
 Each suite runs as its own process, with its output in build/regress/<suite>.log, and passes or fails by its exit
 code. The slowest suites from the last run start first. Prints one line a suite and the end of each failing log, and
 exits 1 if any suite failed.
 
-    python3 tools/regress.py             # every suite, 6 at a time
-    python3 tools/regress.py -j 3        # 3 at a time
-    python3 tools/regress.py eq gapless  # only suites whose path contains one of these words
+    python3 regress.py             # every suite, 6 at a time
+    python3 regress.py -j 3        # 3 at a time
+    python3 regress.py release     # only suites whose path contains one of these words
 """
 import argparse
 import json
@@ -20,8 +21,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
-PATTERNS = ("core/test_*.py", "extensions/*/test_*.py", "tools/test_*.py")
+REPO = Path(__file__).resolve().parent
+PATTERNS = ("test_*.py",)
 LOGS = REPO / "build/regress"
 
 

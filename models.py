@@ -1,0 +1,72 @@
+"""The models the tools build for, and where each model's firmware repository is.
+
+Every tool that does something different for each model takes `--model ID`, the id of the installer's model entry,
+and reads what it needs here: which of Apple's firmware files the model's RainbOS patches, its SHA-256, where Apple's
+code starts in it, and the firmware repository that owns the model's core and `sdk/`. The default is
+ipod-4g-mono, the one model with a released firmware, so a command written before the other models still works.
+
+A model's firmware repository is the one its variable names, or else the repository of that name beside this one,
+as `rainbos-4g` is beside `rainbos-tools`.
+"""
+
+import os
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+TOOLS = Path(__file__).resolve().parent
+
+
+@dataclass(frozen=True)
+class Model:
+    id: str             # the installer's model entry, and the manifest's compatibility target
+    firmware: str       # the firmware repository's name
+    variable: str       # the environment variable that names a checkout of it somewhere else
+    retailos: str       # the version of Apple's software RainbOS replaces in About
+    stock: str          # Apple's firmware file the patch applies to
+    stock_sha256: str
+    image_at: int       # the file offset of the code image's first byte (image offset 0)
+    image_len: int      # the stock code image's length
+    core_card: dict     # what the installer shows for the core
+
+    @property
+    def manifest(self):
+        """The firmware release's manifest file, such as rainbos-4g-manifest.json."""
+        return f"{self.firmware}-manifest.json"
+
+
+MODELS = {m.id: m for m in [
+    Model(
+        id="ipod-4g-mono",
+        firmware="rainbos-4g",
+        variable="RAINBOS_FIRMWARE",
+        retailos="3.1.1",
+        stock="Firmware-4.3.1.1",
+        stock_sha256="5b5ce4e560ce03859a2ec30ca7f36ada01dd68e15ce0ca62b3bf847158378d58",
+        image_at=0x4600,
+        image_len=0x356F14,
+        core_card={
+            "name": "RainbOS",
+            "description": "Safe start, EQ fixes, long audiobook fixes, memory fixes, and what every feature below "
+                           "needs.",
+        },
+    ),
+]}
+DEFAULT = "ipod-4g-mono"
+
+
+def model(model_id=DEFAULT):
+    """The model with this id, or exit naming the ones there are."""
+    if model_id not in MODELS:
+        sys.exit(f"no model {model_id!r}; the models are {', '.join(MODELS)}")
+    return MODELS[model_id]
+
+
+def firmware(m, given=None):
+    """The firmware repository of model m: given, else the one m's variable names, else the one beside this
+    repository. Exits when it isn't a firmware repository, which has sdk/apple.ld and sdk/rainbos.h."""
+    path = Path(given or os.environ.get(m.variable) or TOOLS.parent / m.firmware).expanduser().resolve()
+    if not (path / "sdk" / "apple.ld").is_file() or not (path / "sdk" / "rainbos.h").is_file():
+        sys.exit(f"{path} is not {m.firmware}, the firmware repository for {m.id}: check it out beside "
+                 f"{TOOLS.name}, or name it with {m.variable} or --firmware")
+    return path

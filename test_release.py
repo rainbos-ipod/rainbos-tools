@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Checks release.py without building anything: the guard on extension versions, the tag, the manifest, the
-check of the folder a GitHub Release gets, and fetch_stock.py, the workflow's step that fetches Apple's firmware.
+check of the folder a GitHub Release gets, and fetch_stock.py, the workflows' step that fetches Apple's firmware.
 
-    python3 tools/test_release.py
+    python3 test_release.py
 """
 
 import hashlib
@@ -14,11 +14,13 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
-from fetch_stock import fetch  # noqa: E402
-from release import MANIFEST, check, check_assets, manifest, parse_tag, unbumped, write_assets  # noqa: E402
+from fetch_stock import fetch, source  # noqa: E402
+from models import model  # noqa: E402
+from release import check, check_assets, manifest, parse_tag, unbumped, write_assets  # noqa: E402
 
 # Scratch space inside the repository's build folder, which git ignores.
-SCRATCH = TOOLS.parent / "build" / "test-release"
+SCRATCH = TOOLS / "build" / "test-release"
+MANIFEST = "rainbos-4g-manifest.json"
 
 LAST = {"custom-eq": {"version": "1.0", "sha256": "aa"}, "gapless": {"version": "1.2", "sha256": "bb"}}
 
@@ -150,6 +152,23 @@ class FetchStock(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "SHA-256"):
             fetch(self.source.as_uri(), self.out, "0" * 64)
         self.assertFalse(self.out.exists())
+
+    def test_without_a_url_it_copies_the_local_file_and_a_url_comes_first(self):
+        self.assertIsNone(source())
+        fetch(source(local=self.source), self.out, self.sha)
+        self.assertEqual(self.out.read_bytes(), b"not apple's firmware")
+        self.assertEqual(source("https://example.com/f", self.source), "https://example.com/f")
+
+
+class Models(unittest.TestCase):
+    def test_the_4g_mono_keeps_its_manifest_name_and_firmware(self):
+        m = model("ipod-4g-mono")
+        self.assertEqual((m.manifest, m.firmware, m.stock), (MANIFEST, "rainbos-4g", "Firmware-4.3.1.1"))
+        self.assertEqual(model(), m)
+
+    def test_an_unknown_model_is_refused_by_name(self):
+        with self.assertRaisesRegex(SystemExit, "ipod-4g-mono"):
+            model("ipod-nano")
 
 
 if __name__ == "__main__":

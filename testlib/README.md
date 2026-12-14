@@ -45,7 +45,7 @@ restored. Without `--format`, the variable `RAINBOW_DISK_FORMAT` (`fat32` or `hf
 that builds its disks with testlib runs on either format unchanged:
 
 ```sh
-RAINBOW_DISK_FORMAT=hfs python3 tools/regress.py
+RAINBOW_DISK_FORMAT=hfs python3 tools/regress.py   # in rainbos-4g; regress.py in rainbos-extensions
 ```
 
 `cat`, `export` and `rm` work on either format, whatever the variable says, by looking at sector 0. `rm` deletes a
@@ -55,7 +55,7 @@ firmware has seen.
 ## What an image holds
 
 With `--format fat32` the disk is laid out like the development player's
-([device facts](../../docs/research/spike-4g-mono-device.md)):
+([device facts](https://github.com/rainbos-ipod/rainbos-4g/blob/main/docs/research/spike-4g-mono-device.md)):
 
 | Sectors | What |
 |---|---|
@@ -69,7 +69,7 @@ every directory, and a correct FSInfo free count. macOS's `fsck_msdos` passes it
 firmware has written to.
 
 With `--format hfs` it is laid out as a 4G mono a Mac restored should be
-([Mac-formatted players](../../docs/research/hfs-formatted-players.md)), the layout 3.1.1 mounted in rainbow-emu:
+([Mac-formatted players](https://github.com/rainbos-ipod/rainbos-4g/blob/main/docs/research/hfs-formatted-players.md)), the layout 3.1.1 mounted in rainbow-emu:
 
 | Sectors | What |
 |---|---|
@@ -148,8 +148,8 @@ episodes: the podcast flag at `mhit +0xa7`, skip when shuffling, remember the po
 episode on its podcast Now Playing, which shows the chapter's title above the bar at the first Select and the show
 notes (title, release date, length and description) at the second, as the player does with iTunes' episodes.
 Everything else is as it is without the option. 3.1.1's reading of these is in
-[podcasts on 3.1.1](../../docs/research/podcasts-on-3-1-1.md), and
-`tools/test_testlib_podcasts.py` checks those screens on stock 3.1.1.
+[podcasts on 3.1.1](https://github.com/rainbos-ipod/rainbos-4g/blob/main/docs/research/podcasts-on-3-1-1.md), and
+rainbos-4g's `tools/test_testlib_podcasts.py` checks those screens on stock 3.1.1.
 
 `--lyrics` adds six songs, album "Lyrics" by "Rainbow Test Lyrics", after every other track and first in Rainbow Test,
 each with a file of its own holding lyrics as taggers write them: "Short Lyrics", ID3v2.3 `USLT` in Latin-1 with
@@ -196,7 +196,7 @@ sample rate, as iTunes writes it, so a 28-hour file at 44.1 kHz has more samples
 gets a version 1 header. Every frame is identical, so the sample-size table is one value and the set is about
 220 MB. ffmpeg decodes all of it as silence at the stated length and seeks to hour 27 of the 28-hour file. These
 files are for measuring the length limit in
-[the audiobook findings](../../docs/research/mp4-audiobook-length.md).
+[the audiobook findings](https://github.com/rainbos-ipod/rainbos-4g/blob/main/docs/research/mp4-audiobook-length.md).
 
 The tracks carry iTunes' audiobook markings (type `M4B `, skip when shuffling, remember position), but 3.1.1 reads
 only the last two. Whether its Audiobooks menu lists them is not yet checked.

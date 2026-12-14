@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Fetches Apple's Firmware-4.3.1.1 for a release build from a private location, and checks its SHA-256.
+"""Fetches Apple's firmware for a model's release or catalog build from a private location, and checks its SHA-256.
 
-    python3 tools/fetch_stock.py --url URL [--out build/stock/Firmware-4.3.1.1]
+    python3 fetch_stock.py [--model ipod-4g-mono] [--url URL] [--out build/stock/Firmware-4.3.1.1]
 
-Apple's firmware is never in this repository, so the release workflow fetches it from wherever the RAINBOS_STOCK_URL
-secret points: a private repository's release asset, a private bucket's signed URL, or any URL Python can open.
-When RAINBOS_STOCK_TOKEN is set, it goes with the request as a bearer token, as a private GitHub asset needs (with
-the asset's API URL and Accept: application/octet-stream, which this sends). A file:// URL works too, for a run on a
-developer's machine. The file must hash to the SHA-256 core/build.py builds against; another file is deleted and the
-run fails. The file goes under build/, which git ignores, and is never part of a release.
+Apple's firmware is never in any repository, so the workflows fetch it from wherever the RAINBOS_STOCK_URL secret
+points: a private repository's release asset, a private bucket's signed URL, or any URL Python can open. When
+RAINBOS_STOCK_TOKEN is set, it goes with the request as a bearer token, as a private GitHub asset needs (with the
+asset's API URL and Accept: application/octet-stream, which this sends). Without a URL it copies the file
+RAINBOW_STOCK names, for a run on a developer's machine; a file:// URL works too. --model picks the model, by its id in
+models.py (default ipod-4g-mono), and so the file and the SHA-256 it must have; another file is deleted and the run
+fails. Write it under build/, which git ignores, or outside the repository, such as $RUNNER_TEMP; it is never part of
+a release.
 """
 
 import argparse
@@ -18,12 +20,11 @@ import sys
 import urllib.request
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO / "core"))
-from build import STOCK_SHA256  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from models import DEFAULT, MODELS, model  # noqa: E402
 
 
-def fetch(url, out, sha256, token=None):
+def fetch(url, out, sha256, token=None, name="Apple's firmware"):
     """Downloads url to out, or raises ValueError, leaving nothing at out, when it doesn't hash to sha256."""
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -38,25 +39,34 @@ def fetch(url, out, sha256, token=None):
                 digest.update(chunk)
                 f.write(chunk)
         if digest.hexdigest() != sha256:
-            raise ValueError(f"the file at the URL has SHA-256 {digest.hexdigest()}, not Apple's Firmware-4.3.1.1 "
-                             f"({sha256})")
+            raise ValueError(f"the file at the URL has SHA-256 {digest.hexdigest()}, not {name} ({sha256})")
         partial.replace(out)
     finally:
         partial.unlink(missing_ok=True)
 
 
+def source(url=None, local=None):
+    """Where to fetch from: the URL, else the local file as a file:// URL, else None."""
+    return url or (Path(local).expanduser().resolve().as_uri() if local else None)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--model", default=DEFAULT, choices=MODELS, help=f"the model (default {DEFAULT})")
     ap.add_argument("--url", default=os.environ.get("RAINBOS_STOCK_URL"), help="where the firmware is")
-    ap.add_argument("--out", type=Path, default=REPO / "build" / "stock" / "Firmware-4.3.1.1")
+    ap.add_argument("--out", type=Path, help="where to write it (default build/stock/<Apple's file name>)")
     a = ap.parse_args()
-    if not a.url:
-        sys.exit("No URL for Apple's firmware: pass --url or set RAINBOS_STOCK_URL")
+    m = model(a.model)
+    out = a.out or Path("build") / "stock" / m.stock
+    url = source(a.url, os.environ.get("RAINBOW_STOCK"))
+    if not url:
+        sys.exit("No URL for Apple's firmware: pass --url or set RAINBOS_STOCK_URL (and RAINBOS_STOCK_TOKEN if it "
+                 "needs one), or set RAINBOW_STOCK to a local copy")
     try:
-        fetch(a.url, a.out, STOCK_SHA256, os.environ.get("RAINBOS_STOCK_TOKEN"))
+        fetch(url, out, m.stock_sha256, os.environ.get("RAINBOS_STOCK_TOKEN"), f"Apple's {m.stock}")
     except (ValueError, OSError) as e:
         sys.exit(f"Apple's firmware not fetched: {e}")
-    print(f"Fetched Apple's Firmware-4.3.1.1 to {a.out}")
+    print(f"Fetched Apple's {m.stock} to {out}")
 
 
 if __name__ == "__main__":
