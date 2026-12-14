@@ -39,7 +39,8 @@ core's card. Every tool that does something different for each model takes `--mo
 `ipod-4g-mono`, the one model released so far, so commands written before the other models work unchanged. A new
 model gets an entry here when its firmware repository has a core to build. `ipod-mini-2g`, the iPod mini 2G on Apple's 1.4.1, is
 built from [rainbos-mini](https://github.com/rainbos-ipod/rainbos-mini), found through `RAINBOS_MINI_FIRMWARE` or
-beside this repository.
+beside this repository. `ipod-4g-color`, the 4G Color and Photo on RetailOS 1.2.1
+(`Firmware-11.4.2.1`), builds from `rainbos-color` (`RAINBOS_COLOR_FIRMWARE`).
 
 What every model shares is in [`toolchain.py`](toolchain.py): the compiler flags for the ARM7TDMI in ARM state, the
 check that refuses Thumb code and any instruction outside ARMv4T, and the helpers that run a tool and read an ELF's
@@ -51,7 +52,7 @@ imports these too, and its core and its extensions are compiled alike.
 | File | What it does |
 |---|---|
 | [`build_ext.py`](build_ext.py) | Builds an extension folder into an `.rbx` container against a model's `sdk/`. Its docstring has the container's layout. |
-| [`release.py`](release.py) | Builds a firmware release from a `vX.Y.Z` tag: the core, from the firmware's `core/build.py`, hello and every extension, the manifest and the files a GitHub Release carries. Its docstring and rainbos-4g's [docs/release-manifest.md](https://github.com/rainbos-ipod/rainbos-4g/blob/main/docs/release-manifest.md) describe them. |
+| [`release.py`](release.py) | Builds a firmware release from a `vX.Y.Z` tag: the core, from the firmware's `core/build.py`, hello and every extension whose `models` lists the model (or that has no `models`), the manifest and the files a GitHub Release carries. Its docstring and rainbos-4g's [docs/release-manifest.md](https://github.com/rainbos-ipod/rainbos-4g/blob/main/docs/release-manifest.md) describe them. |
 | [`fetch_stock.py`](fetch_stock.py) | Fetches Apple's firmware for a model from the URL a workflow's secret holds, or copies `RAINBOW_STOCK`, and refuses a file whose SHA-256 is not the model's. |
 | [`regress.py`](regress.py) | Runs every test suite of a repository several at a time. rainbos-4g's `tools/regress.py` and rainbos-extensions' `regress.py` run their suites through it. |
 | [`testlib/`](testlib/) | Builds iPod disk images with a synthetic music library of any size, for rainbow-emu and the player. [Its README](testlib/README.md) lists what an image holds. |
