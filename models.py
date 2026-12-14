@@ -28,11 +28,14 @@ class Model:
     image_at: int       # the file offset of the code image's first byte (image offset 0)
     image_len: int      # the stock code image's length
     core_card: dict     # what the installer shows for the core
+    # The manifest's file name, when two models share a firmware repository and so can't both take
+    # <firmware>-manifest.json, as the Video 5G and 5.5G share rainbos-video.
+    manifest_file: str = ""
 
     @property
     def manifest(self):
         """The firmware release's manifest file, such as rainbos-4g-manifest.json."""
-        return f"{self.firmware}-manifest.json"
+        return self.manifest_file or f"{self.firmware}-manifest.json"
 
 
 MODELS = {m.id: m for m in [
@@ -97,6 +100,39 @@ MODELS = {m.id: m for m in [
             "name": "RainbOS 3G",
             "description": "Safe start, the extension loader, a crash screen, and what every feature below needs.",
         },
+    ),
+    # The Video's 5G and 5.5G run the same 1.3 code, laid out for 512-byte and 2048-byte sectors, so the two
+    # files and their hashes differ while every address is the same. One core build serves both; each entry
+    # names its own file. rainbos-video's docs/research/video-firmware-layout.md has the layouts.
+    Model(
+        id="ipod-video-5g",
+        firmware="rainbos-video",
+        variable="RAINBOS_VIDEO_FIRMWARE",
+        retailos="1.3",
+        stock="Firmware-13.6.3",
+        stock_sha256="0bcb7219a9a7c05fa1e742ac070b9e2ad5c58745fdd9ed67e58182be07d0ca47",
+        image_at=0x4600,
+        image_len=0x735A00,
+        core_card={
+            "name": "RainbOS Video",
+            "description": "Safe start, the crash screen, and the extension loader.",
+        },
+        manifest_file="rainbos-video-5g-manifest.json",
+    ),
+    Model(
+        id="ipod-video-5-5g",
+        firmware="rainbos-video",
+        variable="RAINBOS_VIDEO_FIRMWARE",
+        retailos="1.3",
+        stock="Firmware-25.6.3",
+        stock_sha256="c32abc5ffcd68df22df5c90f13c1df272456baa703648e8ce48c9e856ae0eeb9",
+        image_at=0x5000,
+        image_len=0x736000,
+        core_card={
+            "name": "RainbOS Video",
+            "description": "Safe start, the crash screen, and the extension loader.",
+        },
+        manifest_file="rainbos-video-5-5g-manifest.json",
     ),
 ]}
 DEFAULT = "ipod-4g-mono"
