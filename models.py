@@ -51,6 +51,22 @@ MODELS = {m.id: m for m in [
                            "needs.",
         },
     ),
+    # The iPod mini 2G on 1.4.1, from iPod_7.1.4.1.ipsw. The id is the one the installer's model entry is to take
+    # (ticket 0184). Measured in rainbos-mini's docs/research/mini-2g-firmware-layout.md.
+    Model(
+        id="ipod-mini-2g",
+        firmware="rainbos-mini",
+        variable="RAINBOS_MINI_FIRMWARE",
+        retailos="1.4.1",
+        stock="Firmware-7.2.6.1",
+        stock_sha256="752118f56366d8993cf5920629763f07b82564456cb91881f0b7ae9a219babcd",
+        image_at=0x4600,
+        image_len=0x33EC40,
+        core_card={
+            "name": "RainbOS mini",
+            "description": "Safe start, the extension loader, a crash screen, and what every feature below needs.",
+        },
+    ),
 ]}
 DEFAULT = "ipod-4g-mono"
 
