@@ -42,6 +42,11 @@ built from [rainbos-mini](https://github.com/rainbos-ipod/rainbos-mini), found t
 beside this repository. `ipod-4g-color`, the 4G Color and Photo on RetailOS 1.2.1
 (`Firmware-11.4.2.1`), builds from `rainbos-color` (`RAINBOS_COLOR_FIRMWARE`).
 
+The Video has two entries, `ipod-video-5g` (Apple's `Firmware-13.6.3`, the same file as `Firmware-20.6.3`) and
+`ipod-video-5-5g` (`Firmware-25.6.3`), both built from `rainbos-video`: the two files hold the same code laid out for
+512-byte and 2048-byte sectors, so one core serves both. Since they share a firmware repository, each names its own
+manifest file, `rainbos-video-5g-manifest.json` and `rainbos-video-5-5g-manifest.json`.
+
 What every model shares is in [`toolchain.py`](toolchain.py): the compiler flags for the ARM7TDMI in ARM state, the
 check that refuses Thumb code and any instruction outside ARMv4T, and the helpers that run a tool and read an ELF's
 symbols. Every PortalPlayer iPod RainbOS supports runs Apple's code on an ARM7TDMI, so a model's `core/build.py`
