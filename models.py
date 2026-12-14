@@ -67,6 +67,20 @@ MODELS = {m.id: m for m in [
             "description": "Safe start, the extension loader, a crash screen, and what every feature below needs.",
         },
     ),
+    Model(
+        id="ipod-4g-color",
+        firmware="rainbos-color",
+        variable="RAINBOS_COLOR_FIRMWARE",
+        retailos="1.2.1",
+        stock="Firmware-11.4.2.1",
+        stock_sha256="98d3933b125e0fa911d79c21e28dad930c426fdccdd7f4006b398eb083395606",
+        image_at=0x4600,
+        image_len=0x523514,
+        core_card={
+            "name": "RainbOS Color",
+            "description": "Safe start, the crash screen, and what every feature below needs.",
+        },
+    ),
 ]}
 DEFAULT = "ipod-4g-mono"
 

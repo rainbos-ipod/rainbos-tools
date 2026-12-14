@@ -12,10 +12,11 @@ else the model's variable (RAINBOS_FIRMWARE for ipod-4g-mono), or else the repos
 The firmware repository holds core/build.py, sdk/, extensions/ and tools/release-record.json; --out defaults to
 build/release in it.
 
-The tag gives the release's version, X.Y.Z; About shows "RainbOS X.Y", which must fit in 4 characters (0.2, 1.10,
-10.0). It builds the core and every extension: hello, in the firmware's extensions/, and every extension in the
-extensions repository, which --extensions names, or else RAINBOS_EXTENSIONS, or else rainbos-extensions beside this
-repository.
+The tag gives the release's version, X.Y.Z; About shows "RainbOS X.Y" on every model, which must fit in 4
+characters (0.2, 1.10, 10.0). It builds the core and every extension for the model: hello, in the firmware's
+extensions/, and every extension in the extensions repository, which --extensions names, or else
+RAINBOS_EXTENSIONS, or else rainbos-extensions beside this repository, whose `models` lists the model or that has
+no `models`.
 --core-only builds the core alone, leaves extensions/ empty and skips the record below; the release workflow uses
 it, since the app takes extensions from the extensions catalog. It checks that each extension.json carries what the
 installer's screen needs, and writes:
@@ -120,10 +121,14 @@ def compatibility(m):
     return {"target": m.id, "retailos": m.retailos, "apple_firmware": m.stock, "apple_firmware_sha256": m.stock_sha256}
 
 
-def extension_folders(repo, extensions):
-    """Every first-party extension's folder, the firmware's own (hello) and the extensions repository's, by name."""
-    return sorted([*(p.parent for p in (repo / "extensions").glob("*/extension.json")),
-                   *(p.parent for p in extensions.glob("*/extension.json"))], key=lambda p: p.name)
+def extension_folders(repo, extensions, model_id=DEFAULT):
+    """Every first-party extension's folder for the model, the firmware's own (hello) and the extensions
+    repository's, by name: those whose `models` lists it, and those with no `models`, as hello in rainbos-4g."""
+    folders = [*(p.parent for p in (repo / "extensions").glob("*/extension.json")),
+               *(p.parent for p in extensions.glob("*/extension.json"))]
+    def lists(folder):
+        return model_id in json.loads((folder / "extension.json").read_text()).get("models", [model_id])
+    return sorted(filter(lists, folders), key=lambda p: p.name)
 
 
 def manifest(tag, folder, api, minimum_app=MINIMUM_APP, card=None, m=None):
@@ -269,7 +274,7 @@ def main():
         if not a.extensions.is_dir():
             sys.exit(f"{a.extensions} is not the extensions repository; name it with --extensions or "
                      "RAINBOS_EXTENSIONS, or pass --core-only")
-        for folder in extension_folders(repo, a.extensions):
+        for folder in extension_folders(repo, a.extensions, target.id):
             manifest_json = json.loads((folder / "extension.json").read_text())
             problem = check(manifest_json, folder)
             if problem:

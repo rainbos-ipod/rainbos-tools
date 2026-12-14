@@ -17,7 +17,7 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 from fetch_stock import fetch, source  # noqa: E402
 from models import model  # noqa: E402
-from release import check, check_assets, manifest, parse_tag, unbumped, write_assets  # noqa: E402
+from release import check, check_assets, extension_folders, manifest, parse_tag, unbumped, write_assets  # noqa: E402
 
 # Scratch space inside the repository's build folder, which git ignores.
 SCRATCH = TOOLS / "build" / "test-release"
@@ -185,6 +185,25 @@ class Models(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in assets.iterdir()), ["rainbos-core.json", made_up.manifest])
         self.assertEqual(check_assets(assets, made_up.manifest), [])
         self.assertEqual(check_assets(assets), [f"{MANIFEST} is missing"])
+
+    def test_the_4g_colors_manifest_names_its_model_and_about_reads_rainbos(self):
+        m = manifest("v0.1.0", release_folder("color"), api="1.8", m=model("ipod-4g-color"))
+        self.assertEqual((m["version"], m["about"]), ("0.1.0", "RainbOS 0.1"))
+        compat = m["compatibility"]
+        self.assertEqual((compat["target"], compat["retailos"], compat["apple_firmware"]),
+                         ("ipod-4g-color", "1.2.1", "Firmware-11.4.2.1"))
+        self.assertEqual(model("ipod-4g-color").manifest, "rainbos-color-manifest.json")
+
+    def test_a_release_builds_only_the_extensions_that_list_its_model(self):
+        repo, extensions = SCRATCH / "models-firmware", SCRATCH / "models-extensions"
+        for folder, models in ((repo / "extensions/hello", None), (extensions / "mono", ["ipod-4g-mono"]),
+                               (extensions / "both", ["ipod-4g-mono", "ipod-4g-color"])):
+            folder.mkdir(parents=True, exist_ok=True)
+            listing = {"models": models} if models else {}
+            (folder / "extension.json").write_text(json.dumps({"name": folder.name, **listing}))
+        names = lambda model_id: [f.name for f in extension_folders(repo, extensions, model_id)]
+        self.assertEqual(names("ipod-4g-mono"), ["both", "hello", "mono"])
+        self.assertEqual(names("ipod-4g-color"), ["both", "hello"])
 
     def test_an_unknown_model_is_refused_by_name(self):
         with self.assertRaisesRegex(SystemExit, "ipod-4g-mono"):
