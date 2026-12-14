@@ -16,7 +16,9 @@ them is a relocation; any other difference is refused. Each hook names a site in
 and the builder reads the instruction the site holds from the stock binary, so the container carries it and the
 loader can check it. Every source sees each symbol of apple.ld as a constant too, `APPLE_LD(name)`, from a header
 the builder writes beside the objects, for code that needs Apple's address as a number the compiler knows rather than
-a symbol the linker fills in. It writes `<name>.rbx`:
+a symbol the linker fills in. The same header names the model as `RAINBOS_MODEL_<ID>`, the id in capitals with `_` for
+`-`, such as `RAINBOS_MODEL_IPOD_4G_COLOR`, for an extension whose code differs where Apple's objects differ between
+models. It writes `<name>.rbx`:
 
     0x00  magic "RBX1"
     0x04  u16 API major, u16 API minor
@@ -100,11 +102,18 @@ def version_trailer(manifest):
     return VERSION_MAGIC + struct.pack("<HH", *version)
 
 
-def apple_constants(path, sdk):
-    """Writes a header that gives every symbol in sdk/apple.ld as a constant, APPLE_LD(name)."""
+def model_macro(model_id):
+    """The macro that names a model to an extension's code: RAINBOS_MODEL_IPOD_4G_COLOR for ipod-4g-color."""
+    return "RAINBOS_MODEL_" + re.sub(r"\W", "_", model_id).upper()
+
+
+def apple_constants(path, sdk, model_id=DEFAULT):
+    """Writes a header that gives every symbol in sdk/apple.ld as a constant, APPLE_LD(name), and defines the
+    model's macro."""
     names = re.findall(r"^(\w+)\s*=\s*(0x[0-9a-fA-F]+);", (sdk / "apple.ld").read_text(), re.M)
     path.write_text("/* Made by rainbos-tools build_ext.py from sdk/apple.ld. */\n#define APPLE_LD(name) APPLE_LD_##name\n"
-                    + "".join(f"#define APPLE_LD_{name} {value}u\n" for name, value in names))
+                    + "".join(f"#define APPLE_LD_{name} {value}u\n" for name, value in names)
+                    + f"#define {model_macro(model_id)} 1\n")
 
 
 def sites(sdk):
@@ -175,7 +184,7 @@ def main():
     stock = raw[m.image_at:m.image_at + m.image_len]
 
     constants = out / f"{name}-apple-ld.h"
-    apple_constants(constants, sdk)
+    apple_constants(constants, sdk, m.id)
     objs = []
     for src in manifest["sources"]:
         obj = out / f"{name}-{Path(src).stem}.o"
