@@ -101,6 +101,12 @@ class FirmwareManifest(unittest.TestCase):
         self.assertEqual(compat["apple_firmware"], "Firmware-4.3.1.1")
         self.assertEqual(len(compat["apple_firmware_sha256"]), 64)
 
+    def test_the_mini_s_manifest_names_its_model_and_apples_firmware(self):
+        m = model("ipod-mini-2g")
+        compat = manifest("v0.1.0", self.folder, api="1.8", m=m)["compatibility"]
+        self.assertEqual((m.manifest, compat["target"], compat["retailos"], compat["apple_firmware"]),
+                         ("rainbos-mini-manifest.json", "ipod-mini-2g", "1.4.1", "Firmware-7.2.6.1"))
+
     def test_each_file_carries_its_size_and_sha256_and_no_extension_is_bundled(self):
         (core,) = self.m["components"].values()
         self.assertEqual(core["format"], "rainbos-core-patch-v1")

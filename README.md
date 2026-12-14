@@ -37,7 +37,9 @@ installer's model entry, such as `ipod-4g-mono`: Apple's firmware file and its S
 in it, the version of Apple's software, the firmware repository and its variable, the release manifest's name and the
 core's card. Every tool that does something different for each model takes `--model ID`; the default is
 `ipod-4g-mono`, the one model released so far, so commands written before the other models work unchanged. A new
-model gets an entry here when its firmware repository has a core to build.
+model gets an entry here when its firmware repository has a core to build. `ipod-mini-2g`, the iPod mini 2G on Apple's 1.4.1, is
+built from [rainbos-mini](https://github.com/rainbos-ipod/rainbos-mini), found through `RAINBOS_MINI_FIRMWARE` or
+beside this repository.
 
 What every model shares is in [`toolchain.py`](toolchain.py): the compiler flags for the ARM7TDMI in ARM state, the
 check that refuses Thumb code and any instruction outside ARMv4T, and the helpers that run a tool and read an ELF's
