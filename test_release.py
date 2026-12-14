@@ -10,6 +10,7 @@ import json
 import shutil
 import sys
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
@@ -165,6 +166,19 @@ class Models(unittest.TestCase):
         m = model("ipod-4g-mono")
         self.assertEqual((m.manifest, m.firmware, m.stock), (MANIFEST, "rainbos-4g", "Firmware-4.3.1.1"))
         self.assertEqual(model(), m)
+
+    def test_another_model_s_release_has_its_own_manifest_name_and_target(self):
+        # What the installer reads (ticket 0183): <firmware repository>-manifest.json, compatibility.target its id.
+        made_up = replace(model(), id="made-up-ipod", firmware="rainbos-made-up", variable="RAINBOS_MADE_UP_FIRMWARE")
+        self.assertEqual(made_up.manifest, "rainbos-made-up-manifest.json")
+        folder = release_folder("made-up")
+        m = manifest("v0.1.0", folder, minimum_app="0.2.0", api="1.8", card=CARD, m=made_up)
+        self.assertEqual(m["compatibility"]["target"], "made-up-ipod")
+        assets = SCRATCH / "made-up-assets"
+        write_assets(m, folder, assets, made_up.manifest)
+        self.assertEqual(sorted(p.name for p in assets.iterdir()), ["rainbos-core.json", made_up.manifest])
+        self.assertEqual(check_assets(assets, made_up.manifest), [])
+        self.assertEqual(check_assets(assets), [f"{MANIFEST} is missing"])
 
     def test_an_unknown_model_is_refused_by_name(self):
         with self.assertRaisesRegex(SystemExit, "ipod-4g-mono"):
